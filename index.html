@@ -52,7 +52,8 @@ input{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:1
 .bar{position:relative;flex:1;height:22px;border-radius:11px;background:var(--panel);overflow:hidden;box-shadow:inset 0 0 0 2px var(--line)}
 .bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ffcf3f,#ff7a3d,#ff3d5a)}
 #ffill{background:#8fd1ff}
-.bar s{position:absolute;top:0;bottom:0;width:3px;background:#fff;left:-10px}
+.bar s{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:#fff;border-radius:2px;box-shadow:0 0 0 1px #2d1e2f;left:-10px}
+#pnum{min-width:4.5em;font-size:18px;white-space:nowrap}
 #ang{font-size:20px;white-space:nowrap}
 .ctl{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
 #weap,#pad{display:flex;gap:8px;flex-wrap:wrap}
@@ -107,7 +108,7 @@ input{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:1
 <section id="hud" class="off">
   <div id="info"><b id="tname">대기 중</b><span id="ttime"></span><span id="wind" class="small"></span></div>
   <div class="meters">
-    <div class="meter"><span>힘</span><div class="bar"><i id="pfill"></i><s id="plast"></s></div></div>
+    <div class="meter"><span>힘</span><div class="bar"><i id="pfill"></i><s id="plast"></s></div><span id="pnum"></span></div>
     <div class="meter"><span>이동</span><div class="bar"><i id="ffill"></i></div></div>
     <span id="ang">각도 —</span>
   </div>
@@ -241,8 +242,10 @@ const myTurn=()=>!!(view&&view.ph==='P'&&!anim&&view.sl[view.tu]&&view.sl[view.t
 function onTurn(){if(view&&view.ph==='P'&&view.sl[view.tu]&&view.sl[view.tu].c===cid){const t=view.tk[view.tu];A={x:t.x,f:t.f,e:t.e,p:0,w:0,fuel:FUEL,ch:false,fired:false};beep(660,.08)}else A.fired=true;lastAim=''}
 function startAnim(post){const pre=view,sh=post.sh,g=terrainOf(pre).slice(),tanks=ORDER[pre.md].map(q=>({s:q,x:q===sh.s?sh.x:pre.tk[q].x,hp:pre.tk[q].hp}));anim={post,pre,sim:new Sim(g,tanks,sh),ne:0,end:0};beep(180,.12,'square')}
 function endAnim(){const post=anim.post;lastPow[post.sh.s]=post.sh.p;anim=null;setView(post);while(queue.length&&!anim)apply(queue.shift())}
-function fire(){if(!myTurn())return;A.ch=false;A.fired=true;setP({act:{tn:view.tn,x:Math.round(A.x),f:A.f,e:Math.round(A.e),p:Math.round(A.p),w:A.w}});if(local)hostTick()}
-function chargeStart(){if(myTurn()&&!A.ch){A.ch=true;A.p=0}}
+function fire(){if(!myTurn())return;chargeNow();const lp=lastPow[view.tu];if(lp!=null&&Math.abs(A.p-lp)<=1.5)A.p=lp;A.ch=false;A.fired=true;setP({act:{tn:view.tn,x:Math.round(A.x),f:A.f,e:Math.round(A.e),p:Math.round(A.p),w:A.w}});if(local)hostTick()}
+const CHARGE_MS=2200;
+function chargeStart(){if(myTurn()&&!A.ch){A.ch=true;A.p=0;A.cs=performance.now()}}
+function chargeNow(){if(A.ch)A.p=Math.min(100,(performance.now()-A.cs)/CHARGE_MS*100)}
 function chargeEnd(){if(A.ch)fire()}
 function pickW(i){if(!myTurn())return;if(i>0&&view.tk[view.tu].am[i-1]<=0)return;A.w=i;ui()}
 let lastAim='';
@@ -360,7 +363,7 @@ function frame(now){lastFrame=performance.now();try{
   if(myTurn()){let mv=0;if(keys.ArrowLeft)mv=-1;if(keys.ArrowRight)mv=1;
     if(mv){A.f=mv;if(A.fuel>0){const g=terrainOf(view),nx=Math.max(10,Math.min(W-10,A.x+mv*1.1));if(gAt(g,nx)<H-2){A.fuel-=Math.abs(nx-A.x);A.x=nx}}}
     if(keys.ArrowUp)A.e=Math.min(90,A.e+0.6);if(keys.ArrowDown)A.e=Math.max(0,A.e-0.6);
-    if(A.ch){A.p=Math.min(100,A.p+1.05);if(A.p>=100)fire()}sendAim()}
+    if(A.ch){chargeNow();if(A.p>=100)fire()}sendAim()}
   draw(now);hud(now)}catch(e){console.error(e)}requestAnimationFrame(frame)}
 let hudKey='';
 function hud(now){if(!view||view.ph!=='P'){return}
@@ -368,7 +371,7 @@ function hud(now){if(!view||view.ph!=='P'){return}
   const nm=anim?'포탄 비행 중…':(o?o.n:'빈 자리')+(mine&&!local?' — 내 차례!':' 차례');
   const k=nm+'|'+Math.ceil(rem)+'|'+view.tu+'|'+view.wd;
   if(k!==hudKey){hudKey=k;$('tname').textContent=nm;$('tname').style.color=anim?'':TEAMS[view.tu[0]].c;$('ttime').textContent=anim?'':Math.ceil(rem)+'초';$('wind').textContent='바람 '+(view.wd>0?'→ ':view.wd<0?'← ':'')+Math.abs(view.wd);ui()}
-  $('pfill').style.width=(a.p||0)+'%';const lp=lastPow[view.tu];$('plast').style.left=lp==null?'-10px':lp+'%';
+  $('pfill').style.width=(a.p||0)+'%';const lp=lastPow[view.tu];$('plast').style.left=lp==null?'-10px':lp+'%';$('pnum').textContent=Math.round(a.p||0)+(lp==null?'':' / 지난 '+lp);
   $('ffill').style.width=(mine&&!anim?Math.max(0,A.fuel)/FUEL*100:0)+'%';$('ang').textContent='각도 '+Math.round(a.e)+'°';
   $('fireb').disabled=!myTurn()}
 
