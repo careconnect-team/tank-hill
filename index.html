@@ -146,9 +146,9 @@ const gAt=(g,x)=>g[Math.max(0,Math.min(W-1,Math.round(x)))];
 class Sim{
   constructor(g,tanks,sh){this.g=g;this.tanks=tanks;this.sh=sh;this.cr=[];this.ev=[];this.t=0;this.done=false;this.shells=[];this.wp=WEAP[sh.w]||WEAP[0];
     const das=sh.w===2?[-5,0,5]:[0],gy=gAt(g,sh.x);
-    for(const da of das){const a=(sh.e+da)*Math.PI/180,v=sh.p*0.16+2;this.shells.push({x:sh.x+sh.f*Math.cos(a)*19,y:gy-15-Math.sin(a)*19,vx:sh.f*Math.cos(a)*v,vy:-Math.sin(a)*v,on:1,tr:[]})}}
+    for(const da of das){const a=(sh.e+da)*Math.PI/180,v=Math.sqrt(sh.p/100)*16.2;this.shells.push({x:sh.x+sh.f*Math.cos(a)*19,y:gy-15-Math.sin(a)*19,vx:sh.f*Math.cos(a)*v,vy:-Math.sin(a)*v,on:1,tr:[]})}}
   step(){if(this.done)return;this.t++;let live=0;
-    for(const s of this.shells){if(!s.on)continue;s.vx+=this.sh.wd*0.003;s.vy+=0.2;s.x+=s.vx;s.y+=s.vy;s.tr.push(s.x,s.y);if(s.tr.length>70)s.tr.splice(0,2);
+    for(const s of this.shells){if(!s.on)continue;s.vx+=this.sh.wd*0.002;s.vy+=0.2;s.x+=s.vx;s.y+=s.vy;s.tr.push(s.x,s.y);if(s.tr.length>70)s.tr.splice(0,2);
       if(s.x<-150||s.x>W+150||s.y>H+80){s.on=0;continue}
       let hit=false;for(const k of this.tanks){if(k.hp<=0)continue;if(k.s===this.sh.s&&this.t<12)continue;const dx=s.x-k.x,dy=s.y-(gAt(this.g,k.x)-9);if(dx*dx+dy*dy<169){hit=true;break}}
       if(!hit){const xi=Math.round(s.x);if(xi>=0&&xi<W&&s.y>=this.g[xi])hit=true}
@@ -162,12 +162,13 @@ class Sim{
 }
 
 // ---- game state (host side) ----
-const rWind=()=>Math.round(Math.random()*20-10);
+const rWind=()=>Math.round(Math.random()*10-5);
+const driftWind=w=>Math.max(-10,Math.min(10,(w||0)+Math.round(Math.random()*6-3)));
 function newLobby(md){return{v:0,ph:'L',md:md||2,sd:(Math.random()*1e9)|0,sl:{A0:null,A1:null,B0:null,B1:null},tn:0,tu:null,wd:0,cr:[],sh:null,tk:null,win:null}}
 function startGame(s){s.sd=(Math.random()*1e9)|0;s.cr=[];s.sh=null;s.win=null;const o=ORDER[s.md],pos=s.md===1?{A0:.14,B0:.86}:{A0:.08,A1:.3,B0:.92,B1:.7};s.tk={};
   for(const k of o){s.tk[k]={x:Math.round(W*pos[k]+Math.random()*40-20),hp:100,f:k[0]==='A'?1:-1,e:45,am:[2,2]}}
   s.tn=(s.tn||0)+1;s.tu=o[0];s.wd=rWind();s.ph='P'}
-function nextTurn(s){const o=ORDER[s.md],i=o.indexOf(s.tu);for(let j=1;j<=o.length;j++){const k=o[(i+j)%o.length];if(s.tk[k].hp>0){s.tu=k;break}}s.tn++;s.wd=rWind()}
+function nextTurn(s){const o=ORDER[s.md],i=o.indexOf(s.tu);for(let j=1;j<=o.length;j++){const k=o[(i+j)%o.length];if(s.tk[k].hp>0){s.tu=k;break}}s.tn++;s.wd=driftWind(s.wd)}
 function checkWin(s){const o=ORDER[s.md],a=o.some(k=>k[0]==='A'&&s.tk[k].hp>0),b=o.some(k=>k[0]==='B'&&s.tk[k].hp>0);if(a&&b)return false;s.ph='O';s.win=a?'A':b?'B':'D';return true}
 function valid(s){try{if(!s||!ORDER[s.md]||!['L','P','O'].includes(s.ph)||!s.sl||!Array.isArray(s.cr))return false;if(s.ph!=='L'){for(const k of ORDER[s.md]){const t=s.tk[k];if(!t||typeof t.x!=='number'||typeof t.hp!=='number')return false}if(!s.tk[s.tu])return false}return true}catch(e){return false}}
 
@@ -243,7 +244,7 @@ function onTurn(){if(view&&view.ph==='P'&&view.sl[view.tu]&&view.sl[view.tu].c==
 function startAnim(post){const pre=view,sh=post.sh,g=terrainOf(pre).slice(),tanks=ORDER[pre.md].map(q=>({s:q,x:q===sh.s?sh.x:pre.tk[q].x,hp:pre.tk[q].hp}));anim={post,pre,sim:new Sim(g,tanks,sh),ne:0,end:0};beep(180,.12,'square')}
 function endAnim(){const post=anim.post;lastPow[post.sh.s]=post.sh.p;anim=null;setView(post);while(queue.length&&!anim)apply(queue.shift())}
 function fire(){if(!myTurn())return;chargeNow();const lp=lastPow[view.tu];if(lp!=null&&Math.abs(A.p-lp)<=1.5)A.p=lp;A.ch=false;A.fired=true;setP({act:{tn:view.tn,x:Math.round(A.x),f:A.f,e:Math.round(A.e),p:Math.round(A.p),w:A.w}});if(local)hostTick()}
-const CHARGE_MS=2200;
+const CHARGE_MS=3000;
 function chargeStart(){if(myTurn()&&!A.ch){A.ch=true;A.p=0;A.cs=performance.now()}}
 function chargeNow(){if(A.ch)A.p=Math.min(100,(performance.now()-A.cs)/CHARGE_MS*100)}
 function chargeEnd(){if(A.ch)fire()}
