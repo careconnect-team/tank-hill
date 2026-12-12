@@ -243,7 +243,7 @@ const myTurn=()=>!!(view&&view.ph==='P'&&!anim&&view.sl[view.tu]&&view.sl[view.t
 function onTurn(){if(view&&view.ph==='P'&&view.sl[view.tu]&&view.sl[view.tu].c===cid){const t=view.tk[view.tu];A={x:t.x,f:t.f,e:t.e,p:0,w:0,fuel:FUEL,ch:false,fired:false};beep(660,.08)}else A.fired=true;lastAim=''}
 function startAnim(post){const pre=view,sh=post.sh,g=terrainOf(pre).slice(),tanks=ORDER[pre.md].map(q=>({s:q,x:q===sh.s?sh.x:pre.tk[q].x,hp:pre.tk[q].hp}));anim={post,pre,sim:new Sim(g,tanks,sh),ne:0,end:0};beep(180,.12,'square')}
 function endAnim(){const post=anim.post;lastPow[post.sh.s]=post.sh.p;anim=null;setView(post);while(queue.length&&!anim)apply(queue.shift())}
-function fire(){if(!myTurn())return;chargeNow();const lp=lastPow[view.tu];if(lp!=null&&Math.abs(A.p-lp)<=1.5)A.p=lp;A.ch=false;A.fired=true;setP({act:{tn:view.tn,x:Math.round(A.x),f:A.f,e:Math.round(A.e),p:Math.round(A.p),w:A.w}});if(local)hostTick()}
+function fire(){if(!myTurn())return;chargeNow();A.ch=false;A.fired=true;setP({act:{tn:view.tn,x:Math.round(A.x),f:A.f,e:Math.round(A.e),p:Math.round(A.p),w:A.w}});if(local)hostTick()}
 const CHARGE_MS=3000;
 function chargeStart(){if(myTurn()&&!A.ch){A.ch=true;A.p=0;A.cs=performance.now()}}
 function chargeNow(){if(A.ch)A.p=Math.min(100,(performance.now()-A.cs)/CHARGE_MS*100)}
